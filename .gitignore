@@ -1,0 +1,17 @@
+# PlatformIO
+.pio
+.vscode/
+
+# Gradle & Android Build Artifacts
+.gradle/
+build/
+app/build/
+
+# Binaries
+*.bin
+*.elf
+*.hex
+
+# OS files
+.DS_Store
+Thumbs.db
