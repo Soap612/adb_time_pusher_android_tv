@@ -1,118 +1,128 @@
-# 📺 ESP32 ADB Time Pusher for Android TV
+# 📺 ESP32 Automatic Time Fixer for Android TV (Dialog Viu Mini)
 
-> **Automated, hardware-based System Clock & Timezone Synchronizer for Android TV (Dialog Viu Mini) via Native ADB TCP & RSA Authentication.**
-
----
-
-## 🌟 Background & Problem Statement
-
-In certain network setups—such as using **modded 4G LTE routers (e.g., Dialog ZLT S50)** running **V2Ray / Transparent Proxies**—raw UDP DNS (port 53) and NTP requests from IoT devices and Smart TVs are blocked or dropped during startup.
-
-When an **Android TV (such as Dialog Viu Mini, Xiaomi Mi Box, Android 9/10/11 TV)** boots up without working NTP/DNS:
-* The system date resets to default factory time (e.g., **Year 2021**).
-* **YouTube, Netflix, Disney+, and Google Play Store fail completely** with SSL certificate errors (`NET::ERR_CERT_DATE_INVALID`).
-* Standard Android TV settings block non-root applications from modifying the system clock.
+> **Fix YouTube, Netflix & Play Store SSL errors on Android TV when behind modded 4G routers or V2Ray proxies — 100% automatically using a $3 ESP32 board!**
 
 ---
 
-## ⚡ How It Works
+## ❓ What is the Problem?
 
-This project turns an inexpensive **ESP32 microcontroller** into a dedicated network time daemon:
+If you use a **modded 4G LTE router (like Dialog ZLT S50, V2Ray, or transparent proxies)**, your router drops time-check requests (UDP DNS & NTP). 
 
-1. **Direct IP HTTP Time Fetch (Bypasses Router DNS):**  
-   Fetches true UTC epoch timestamp directly from Microsoft/Google Direct IPs (`http://13.107.246.70` with `Host: aka.ms`), completely bypassing broken router DNS servers.
-2. **Native ADB TCP Socket Connection:**  
-   Connects to Android TV ADB daemon on `192.168.x.x:5555`.
-3. **Embedded `mbedtls` RSA-2048 Handshake:**  
-   Signs Android ADB 20-byte authentication tokens using your authorized PC RSA private key (`~/.android/adbkey`).
-4. **Instant Clock Injection:**  
-   Disables automatic time sync and executes shell commands (`cmd alarm set-timezone` & `cmd alarm set-time`) to force-update the Android system clock instantly!
+When your **Android TV (Dialog Viu Mini, Xiaomi Mi Box, etc.)** turns on:
+* 🕒 The TV date resets to **Year 2021**.
+* ❌ **YouTube, Netflix, Disney+, and Google Play Store break** with `SSL / Certificate Expired` errors.
+* 🔒 Android TV blocks normal apps from changing system time unless rooted.
 
 ---
 
-## 🛠️ Hardware Requirements
+## 💡 How This ESP32 Solution Fixes It
 
-* **ESP32 Development Module** (ESP32-WROOM-32, NodeMCU ESP32, ESP32-C3/S3).
-* Micro-USB or USB-C Cable (Can be powered directly from the TV's USB port!).
+You plug a cheap **ESP32 microcontroller** into the back USB port of your TV:
+1. Every time the TV turns on, the ESP32 connects to your Wi-Fi.
+2. It fetches the exact world time directly via HTTP (bypassing router blocks).
+3. It connects to your TV over local Wi-Fi ADB and sets the TV clock and timezone automatically in 2 seconds!
 
 ---
 
-## 🚀 Quick Setup Guide
+## 🛒 What You Need
 
-### 1. Extract your PC's Authorized ADB Key
+* **ESP32 Board** (NodeMCU ESP32, ESP-WROOM-32, etc. Costs ~$3 - $5).
+* **USB Cable** to plug ESP32 into your TV's USB port.
+* **A PC / Laptop** (Windows or Mac) for 5 minutes of one-time setup.
 
-If you have connected to your TV via ADB from your PC before, your PC's authorized key is stored at:
-* **Windows:** `C:\Users\<YourUsername>\.android\adbkey` and `adbkey.pub`
-* **Linux / macOS:** `~/.android/adbkey` and `adbkey.pub`
+---
 
-*(If you haven't connected PC to TV before, run `adb connect <TV_IP>:5555` once from your PC and accept the prompt on the TV screen).*
+## 🚀 Beginner Setup Guide (10 Minutes)
 
-### 2. Configure Credentials
+### Step 1: Find Your TV's IP Address & Enable ADB
 
-Open `src/main.cpp` (PlatformIO) or `esp32_adb_time_sync.ino` (Arduino IDE):
+1. Turn on your Android TV.
+2. Go to **Settings ⚙️ -> Network & Internet -> Wi-Fi**.
+3. Click your Wi-Fi network and write down the **IP Address** (e.g., `192.168.8.200`).
+4. Enable **Developer Options**:
+   * Go to **Settings ⚙️ -> Device Preferences -> About**.
+   * Scroll down to **Build** and click OK on your remote **7 times** until it says *"You are now a developer!"*.
+5. Go back to **Device Preferences -> Developer Options** -> Turn **ON** `Network Debugging` (or `ADB Debugging`).
 
-```cpp
-// ===== CONFIGURATION =====
-const char *WIFI_SSID = "YOUR_WIFI_SSID";
-const char *WIFI_PASS = "YOUR_WIFI_PASSWORD";
-const char *TV_IP     = "192.168.8.200"; // Your Android TV IP address
-const int   ADB_PORT  = 5555;
+---
 
-// RSA Private Key PEM (~/.android/adbkey)
-const char *PRIVATE_KEY_PEM = 
-  "-----BEGIN PRIVATE KEY-----\n"
-  "YOUR_PEM_PRIVATE_KEY_CONTENTS_HERE\n"
-  "-----END PRIVATE KEY-----\n";
+### Step 2: Connect PC to TV Once (Authorization)
 
-// Authorized Public Key string (~/.android/adbkey.pub)
-const char *PUBLIC_KEY_STR = "YOUR_PUBLIC_KEY_STRING_HERE";
-```
+1. On your PC, download [Android Platform Tools (ADB)](https://developer.android.com/tools/releases/platform-tools).
+2. Extract the zip file, open Command Prompt (`cmd`) inside the folder, and type:
+   ```cmd
+   adb connect 192.168.8.200:5555
+   ```
+   *(Replace `192.168.8.200` with your TV's IP).*
+3. **Look at your TV Screen**: A prompt will pop up. Check **"Always allow from this computer"** and click **OK**.
 
-### 3. Flash to ESP32
+---
 
-#### Option A: PlatformIO (Recommended)
+### Step 3: Copy Your Key Secrets into Code
+
+When you completed Step 2, your PC created authorized keys in your user folder:
+* **Windows path:** `C:\Users\<YourUsername>\.android\`
+
+Open `src/main.cpp` (or `esp32_adb_time_sync.ino`):
+
+1. Put your **Wi-Fi SSID, Password & TV IP**:
+   ```cpp
+   const char *WIFI_SSID = "MyHomeWiFi";
+   const char *WIFI_PASS = "MyPassword123";
+   const char *TV_IP     = "192.168.8.200";
+   ```
+
+2. Open `C:\Users\<YourUsername>\.android\adbkey` in Notepad, copy everything, and paste it into `PRIVATE_KEY_PEM`:
+   ```cpp
+   const char *PRIVATE_KEY_PEM =
+       "-----BEGIN PRIVATE KEY-----\n"
+       "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDgkIGwV/kGm1Oo\n"
+       "... (your key lines) ...\n"
+       "-----END PRIVATE KEY-----\n";
+   ```
+
+3. Open `C:\Users\<YourUsername>\.android\adbkey.pub` in Notepad, copy the single line of text, and paste it into `PUBLIC_KEY_STR`:
+   ```cpp
+   const char *PUBLIC_KEY_STR = "QAAAAFe8wFu... (your public key) ...";
+   ```
+
+---
+
+### Step 4: Flash the ESP32
+
+#### Option A: Using Arduino IDE (Easiest for Beginners)
+1. Open [Arduino IDE](https://www.arduino.cc/en/software).
+2. Go to **File -> Preferences**, and add this URL to *Additional Boards Manager URLs*:  
+   `https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json`
+3. Go to **Tools -> Board -> Boards Manager**, search for `esp32` and install it.
+4. Select Board: **ESP32 Dev Module**, select your COM port, open `esp32_adb_time_sync.ino`, and click **Upload ➔**.
+
+#### Option B: Using PlatformIO (VS Code)
 ```bash
 pio run -t upload
 ```
 
-#### Option B: Arduino IDE
-1. Install **ESP32 Board Support** (`https://dl.espressif.com/dl/package_esp32_index.json`).
-2. Select Board: **ESP32 Dev Module**.
-3. Open `esp32_adb_time_sync.ino` and click **Upload**.
+---
+
+### Step 5: Plug It into Your TV! 🔌
+
+Unplug the ESP32 from your PC and plug it into **any USB port behind your Android TV**.
+
+That's it! Every time your TV powers on:
+* ESP32 turns on with the TV.
+* Fixes TV time & timezone in 2 seconds.
+* YouTube and Netflix open without any date/SSL errors! 🎉
 
 ---
 
-## 🔬 Serial Monitor Output Example
+## ❓ Frequently Asked Questions
 
-```text
---- ESP32 ADB Time Pusher Started ---
-Connecting to Wi-Fi...
-Wi-Fi Connected! IP: 192.168.8.142
-Attempting time sync to TV...
-Fetching Date header from: http://13.107.246.70
-Success! HTTP Date Header: Wed, 05 Aug 2026 17:45:00 GMT
-Fetched Epoch Millis (UTC): 1785932700000
-  -> TV requested ADB RSA Auth Token. Reading 20-byte token...
-  -> Token signed directly! Sending RSA Signature to TV...
-  -> RSA Signature Accepted! TV is now CONNECTED & AUTHENTICATED!
-  -> Disabling Android Auto Time...
-  -> Setting Timezone to Asia/Colombo...
-  -> Setting Clock Time (cmd alarm)...
->>> Time & Timezone Synced! Sleeping for 6 hours... <<<
-```
-
----
-
-## ❓ Troubleshooting
-
-| Issue | Cause | Solution |
-|---|---|---|
-| `Access is denied (COM port busy)` | Serial monitor is open | Close PlatformIO / Arduino Serial Monitor before flashing. |
-| `ADB TCP connect failed` | ADB disabled or wrong IP | Enable Wireless Debugging / ADB Debugging in Android TV Developer Options. |
-| `TV Auth Failed` | RSA Key mismatch | Re-copy `adbkey` and `adbkey.pub` from the PC that is authorized on the TV. |
+* **Does this require rooting the TV?**  
+  No! It uses standard Android Developer ADB commands. Your TV stays 100% stock and Netflix HD / Widevine L1 keys remain intact.
+* **Can I power the ESP32 from the TV USB port?**  
+  Yes! The TV USB port powers the ESP32 automatically whenever the TV is on.
 
 ---
 
 ## 📜 License
-
-MIT License. Free to use, modify, and distribute for personal or commercial projects!
+MIT License - Free for everyone!
